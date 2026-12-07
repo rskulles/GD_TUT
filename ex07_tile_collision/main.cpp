@@ -1,0 +1,175 @@
+// Exercise 7: 2D Grids & Sliding Wall Collision
+//
+// Concepts:
+//   - 2D tile grids, grid-to-world and world-to-grid coordinate conversion,
+//     and axis-separated AABB vs. tilemap collision.
+//
+// The Brakes:
+//   - Hardcoded small grid (12x8) only; no file loading or scrolling camera
+//   yet.
+//   - Flat structs + free functions; primitives only.
+//
+// Warm-Up:
+//   - Hardcode a 12x8 2D array of walls (1) and floor (0) (e.g. 64x64 tiles
+//     gives a clean 768x512 window—or whatever tile size you like).
+//   - Render tiles as colored squares and place a movable player box inside
+//     (WASD/arrows, normalized, fixed-timestep loop).
+//
+// Core:
+//   - Resolve collisions ONE AXIS AT A TIME:
+//       1. Move player on X -> check overlapping solid tiles -> push out on X
+//          (and zero vel.x if you use velocity).
+//       2. Move player on Y -> check overlapping solid tiles -> push out on Y
+//          (and zero vel.y if you use velocity).
+//   - Make sure the player is smaller than a tile (e.g. 40x40 in a 64x64 tile)
+//     so squeezing through 1-tile-wide corridors feels smooth and never snags!
+//
+// Optional Stretch:
+//   - Instead of looping over all 12x8 tiles on every collision check, compute
+//     the min/max tile column & row overlapping the player's AABB (clamped to
+//     grid bounds) and check ONLY those nearby tiles.
+//
+// Done When:
+//   - You can press diagonally into walls, pillars, and inner corners and slide
+//     cleanly without ever sticking, jittering, or clipping through tiles.
+
+#include <SFML/Graphics.hpp>
+#include <array>
+constexpr unsigned int kTileX = 12;
+constexpr unsigned int kTileY = 8;
+constexpr unsigned int kTileCount = kTileX * kTileY;
+constexpr float kTileSize = 64.f;
+enum class TileType { Wall, Floor };
+
+struct Tile {
+  TileType type = TileType::Floor;
+};
+
+struct Player {
+  sf::Vector2f direction{0, 0};
+  sf::Vector2f velocity{0, 0};
+  sf::FloatRect bounding_box{{0, 0}, {32.f, 32.f}};
+  float speed = 100.f;
+};
+
+struct GameState {
+  sf::Vector2f field_size{kTileX * kTileSize, kTileY *kTileSize};
+  std::array<Tile, kTileCount> tiles;
+  std::array<Tile, 8> check_tiles;
+  Player player;
+};
+
+// function prototypes
+void HandleInputs(GameState &s, sf::RenderWindow &w, float &a);
+void HandleRealtimeInputs(GameState &s);
+void Update(GameState &s, float dt);
+void HandleCollisions(GameState &s);
+void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t);
+
+int main() {
+  GameState state;
+  sf::RenderWindow window(
+      sf::VideoMode({static_cast<unsigned int>(state.field_size.x),
+                     static_cast<unsigned int>(state.field_size.y)}),
+      "EX07: Tile Collision");
+  window.setVerticalSyncEnabled(true);
+  window.setKeyRepeatEnabled(false);
+
+  const float fixed_dt = 1.f / 60.f;
+  float accumulator = 0.f;
+  sf::Clock clock;
+  const sf::Font font("/System/Library/Fonts/Menlo.ttc");
+  while (window.isOpen()) {
+    HandleInputs(state, window, accumulator);
+    HandleRealtimeInputs(state);
+    accumulator += std::min(clock.restart().asSeconds(), 0.25f);
+    while (accumulator >= fixed_dt) {
+      Update(state, fixed_dt);
+      HandleCollisions(state);
+      accumulator -= fixed_dt;
+    }
+    window.clear(sf::Color::Cyan);
+    Render(state, font, window);
+    window.display();
+  }
+  return 0;
+}
+
+void HandleInputs(GameState &s, sf::RenderWindow &w, float &a) {
+  while (auto e = w.pollEvent()) {
+    if (e->is<sf::Event::Closed>()) {
+      w.close();
+    } else if (const auto *ke = e->getIf<sf::Event::KeyPressed>()) {
+      switch (ke->code) {
+      case sf::Keyboard::Key::Escape:
+        w.close();
+        break;
+      case sf::Keyboard::Key::R:
+        a = 0.f;
+        s = GameState{};
+        break;
+      default:
+        break;
+      }
+    }
+  }
+}
+
+void HandleRealtimeInputs(GameState &s) {
+  s.player.direction = {0, 0};
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)) {
+    s.player.direction.y -= 1;
+  }
+
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)) {
+    s.player.direction.x -= 1;
+  }
+
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down)) {
+    s.player.direction.y += 1;
+  }
+
+  if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) ||
+      sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) {
+    s.player.direction.x += 1;
+  }
+
+  if (s.player.direction.lengthSquared() > 0.f) {
+    s.player.direction = s.player.direction.normalized();
+  }
+}
+
+void Update(GameState &s, float dt) {
+  s.player.velocity = s.player.direction * s.player.speed;
+  s.player.bounding_box.position += s.player.velocity * dt;
+}
+
+void HandleCollisions(GameState &s) { (void)s; }
+
+void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t) {
+  (void)f;
+  static sf::RectangleShape tile;
+  constexpr sf::Color floor_outline_color(0x00, 0x33, 0x00);
+  constexpr sf::Color wall_outline_color(0x33, 0x33, 0x33);
+  constexpr sf::Color wall_color(0x88, 0x88, 0x88);
+  tile.setSize({kTileSize, kTileSize});
+  tile.setOutlineThickness(-2);
+
+  for (size_t i = 0; i < kTileCount; ++i) {
+    auto row = i / kTileX;
+    auto col = i % kTileX;
+    tile.setPosition({col * kTileSize, row * kTileSize});
+    auto is_floor = s.tiles[i].type == TileType::Floor;
+    tile.setFillColor(is_floor ? sf::Color::Green : wall_color);
+    tile.setOutlineColor(is_floor ? floor_outline_color : wall_outline_color);
+    t.draw(tile);
+  }
+  static sf::RectangleShape player;
+  player.setFillColor(sf::Color::Blue);
+  player.setPosition(s.player.bounding_box.position);
+  player.setSize(s.player.bounding_box.size);
+  t.draw(player);
+}

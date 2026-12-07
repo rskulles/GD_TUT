@@ -1,0 +1,7 @@
+CompileFlags:
+  Add:
+    - -std=c++20
+    - -isystem/opt/homebrew/opt/sfml/include
+    - -Wall
+    - -Wextra
+    - -Wpedantic

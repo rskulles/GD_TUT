@@ -1,0 +1,7 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+cc_binary(
+    name = "ex01_movement",
+    srcs = ["main.cpp"],
+    deps = ["@sfml//:graphics"],
+)

@@ -1,0 +1,7 @@
+load("@rules_cc//cc:defs.bzl", "cc_binary")
+
+cc_binary(
+    name = "ex04_coin_catcher",
+    srcs = ["main.cpp"],
+    deps = ["@sfml//:graphics"],
+)

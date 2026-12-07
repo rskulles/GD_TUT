@@ -43,6 +43,7 @@ enum class TileType { Wall, Floor };
 
 struct Tile {
   TileType type = TileType::Floor;
+  bool is_player_start=false;
 };
 
 struct Player {
@@ -63,11 +64,11 @@ struct GameState {
 void HandleInputs(GameState &s, sf::RenderWindow &w, float &a);
 void HandleRealtimeInputs(GameState &s);
 void Update(GameState &s, float dt);
-void HandleCollisions(GameState &s);
 void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t);
-
+void SetupWalls(GameState& state);
 int main() {
   GameState state;
+  SetupWalls(state);
   sf::RenderWindow window(
       sf::VideoMode({static_cast<unsigned int>(state.field_size.x),
                      static_cast<unsigned int>(state.field_size.y)}),
@@ -85,7 +86,6 @@ int main() {
     accumulator += std::min(clock.restart().asSeconds(), 0.25f);
     while (accumulator >= fixed_dt) {
       Update(state, fixed_dt);
-      HandleCollisions(state);
       accumulator -= fixed_dt;
     }
     window.clear(sf::Color::Cyan);
@@ -107,6 +107,7 @@ void HandleInputs(GameState &s, sf::RenderWindow &w, float &a) {
       case sf::Keyboard::Key::R:
         a = 0.f;
         s = GameState{};
+        SetupWalls(s);
         break;
       default:
         break;
@@ -142,12 +143,23 @@ void HandleRealtimeInputs(GameState &s) {
   }
 }
 
-void Update(GameState &s, float dt) {
-  s.player.velocity = s.player.direction * s.player.speed;
-  s.player.bounding_box.position += s.player.velocity * dt;
+void ResolveCollisionX(GameState& s)
+{
+
 }
 
-void HandleCollisions(GameState &s) { (void)s; }
+void ResolveCollisionY(GameState& s)
+{
+
+}
+
+void Update(GameState &s, float dt) {
+  s.player.velocity = s.player.direction * s.player.speed;
+  s.player.bounding_box.position.x += s.player.velocity.x * dt;
+  ResolveCollisionX(s);
+  s.player.bounding_box.position.y += s.player.velocity.y * dt;
+  ResolveCollisionY(s);
+}
 
 void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t) {
   (void)f;
@@ -172,4 +184,27 @@ void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t) {
   player.setPosition(s.player.bounding_box.position);
   player.setSize(s.player.bounding_box.size);
   t.draw(player);
+}
+
+void SetupWalls(GameState& state){
+    for(size_t i=0;i<kTileCount;++i){
+       // any tile in the first row
+       if(i<kTileX){
+           state.tiles[i].type=TileType::Wall;
+       }
+
+       // the first or last tile in a row
+       if(i%kTileX==0||i%kTileX==(kTileX-1)){
+           state.tiles[i].type=TileType::Wall;
+       }
+
+       //1 tile gap at bottom
+       if(i>(kTileCount+1)-(kTileX*3) && (i<(kTileCount-2)-(kTileX*2))){
+           state.tiles[i].type=TileType::Wall;
+       }
+       // any tile in the last row
+       if(i>(kTileCount-kTileX-1)){
+           state.tiles[i].type=TileType::Wall;
+       }
+    }
 }

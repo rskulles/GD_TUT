@@ -32,18 +32,26 @@
 // Done When:
 //   - You can press diagonally into walls, pillars, and inner corners and slide
 //     cleanly without ever sticking, jittering, or clipping through tiles.
-
 #include <SFML/Graphics.hpp>
 #include <array>
+#include<string_view>
 constexpr unsigned int kTileX = 12;
 constexpr unsigned int kTileY = 8;
 constexpr unsigned int kTileCount = kTileX * kTileY;
 constexpr float kTileSize = 64.f;
+constexpr std::array<std::string_view,kTileY>kMap={
+    "############",
+    "#..........#",
+    "#.##.......#",
+    "#..#.......#",
+    "#....P.....#",
+    "#.########.#",
+    "#..........#",
+    "############",
+};
 enum class TileType { Wall, Floor };
-
 struct Tile {
   TileType type = TileType::Floor;
-  bool is_player_start=false;
 };
 
 struct Player {
@@ -65,10 +73,10 @@ void HandleInputs(GameState &s, sf::RenderWindow &w, float &a);
 void HandleRealtimeInputs(GameState &s);
 void Update(GameState &s, float dt);
 void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t);
-void SetupWalls(GameState& state);
+void LaodMap(GameState& state);
 int main() {
   GameState state;
-  SetupWalls(state);
+  LaodMap(state);
   sf::RenderWindow window(
       sf::VideoMode({static_cast<unsigned int>(state.field_size.x),
                      static_cast<unsigned int>(state.field_size.y)}),
@@ -107,7 +115,7 @@ void HandleInputs(GameState &s, sf::RenderWindow &w, float &a) {
       case sf::Keyboard::Key::R:
         a = 0.f;
         s = GameState{};
-        SetupWalls(s);
+        LaodMap(s);
         break;
       default:
         break;
@@ -145,12 +153,12 @@ void HandleRealtimeInputs(GameState &s) {
 
 void ResolveCollisionX(GameState& s)
 {
-
+    (void)s;
 }
 
 void ResolveCollisionY(GameState& s)
 {
-
+(void)s;
 }
 
 void Update(GameState &s, float dt) {
@@ -186,25 +194,24 @@ void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t) {
   t.draw(player);
 }
 
-void SetupWalls(GameState& state){
-    for(size_t i=0;i<kTileCount;++i){
-       // any tile in the first row
-       if(i<kTileX){
-           state.tiles[i].type=TileType::Wall;
+void LoadMap(GameState& state){
+   for(size_t row=0;row<kTileY;++row){
+       for(size_t col=0;col<kTileX;++col){
+          const auto c = kMap[row][col];
+         switch(c){
+             case '#':
+                 state.tiles[row*kTileX+col].type = TileType::Wall;
+                 break;
+             case '.':
+                 state.tiles[row*kTileX+col].type = TileType::Floor;
+                 break;
+             case 'P':
+                 state.player.bounding_box.position ={col*kTileSize,row*kTileSize};
+                 state.tiles[row*kTileX+col].type = TileType::Floor;
+                 break;
+             default:
+                 break;
+         }
        }
-
-       // the first or last tile in a row
-       if(i%kTileX==0||i%kTileX==(kTileX-1)){
-           state.tiles[i].type=TileType::Wall;
-       }
-
-       //1 tile gap at bottom
-       if(i>(kTileCount+1)-(kTileX*3) && (i<(kTileCount-2)-(kTileX*2))){
-           state.tiles[i].type=TileType::Wall;
-       }
-       // any tile in the last row
-       if(i>(kTileCount-kTileX-1)){
-           state.tiles[i].type=TileType::Wall;
-       }
-    }
+   }
 }

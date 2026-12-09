@@ -34,6 +34,8 @@
 //     cleanly without ever sticking, jittering, or clipping through tiles.
 #include <SFML/Graphics.hpp>
 #include <array>
+#include<vector>
+#include <cstddef>
 #include<string_view>
 constexpr unsigned int kTileX = 12;
 constexpr unsigned int kTileY = 8;
@@ -64,7 +66,6 @@ struct Player {
 struct GameState {
   sf::Vector2f field_size{kTileX * kTileSize, kTileY *kTileSize};
   std::array<Tile, kTileCount> tiles;
-  std::array<Tile, 8> check_tiles;
   Player player;
 };
 
@@ -73,10 +74,10 @@ void HandleInputs(GameState &s, sf::RenderWindow &w, float &a);
 void HandleRealtimeInputs(GameState &s);
 void Update(GameState &s, float dt);
 void Render(const GameState &s, const sf::Font &f, sf::RenderTarget &t);
-void LaodMap(GameState& state);
+void LoadMap(GameState& state);
 int main() {
   GameState state;
-  LaodMap(state);
+  LoadMap(state);
   sf::RenderWindow window(
       sf::VideoMode({static_cast<unsigned int>(state.field_size.x),
                      static_cast<unsigned int>(state.field_size.y)}),
@@ -115,7 +116,7 @@ void HandleInputs(GameState &s, sf::RenderWindow &w, float &a) {
       case sf::Keyboard::Key::R:
         a = 0.f;
         s = GameState{};
-        LaodMap(s);
+        LoadMap(s);
         break;
       default:
         break;
@@ -149,6 +150,18 @@ void HandleRealtimeInputs(GameState &s) {
   if (s.player.direction.lengthSquared() > 0.f) {
     s.player.direction = s.player.direction.normalized();
   }
+}
+std::vector<size_t> GetCheckIndicies(const GameState& s){
+   auto pos = s.player.bounding_box.position;
+   size_t current_index = (static_cast<size_t>(pos.x)/kTileSize) * ((static_cast<size_t>(pos.y)/kTileSize)*kTileX);
+
+   std::vector<size_t> check={current_index,current_index-1,current_index+1, current_index-kTileX, current_index-kTileX-1,current_index-kTileX+1,current_index+kTileX, current_index+kTileX-1,current_index+kTileX+1};
+   std::erase_if(check,[&](const size_t& i){return i<0||i>kTileCount||s.tiles[i].type==TileType::Floor;});
+  return check;
+}
+
+sf::FloatRect TileBounds(size_t row, size_t col){
+   return {{col*kTileSize, row*kTileSize},{kTileSize,kTileSize}};
 }
 
 void ResolveCollisionX(GameState& s)
